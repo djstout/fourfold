@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"fmt"
@@ -11,6 +11,8 @@ import (
 	"sort"
 
 	xvector "golang.org/x/image/vector"
+
+	"fourfold/internal/geom"
 )
 
 // renderIcon draws the app icon: the shadow of a tesseract on a rounded dark tile.
@@ -34,13 +36,13 @@ func renderIcon(size int) *image.RGBA {
 	z.Draw(img, img.Bounds(), grad, image.Point{})
 
 	// The tesseract, turned a little through 4D and seen from above and to the side.
-	p := NewPolytope(Tesseract)
+	p := geom.NewPolytope(geom.Tesseract)
 	angles := [6]float64{0, 0, 0, 0.45, 0, 0.3}
 	yaw, pitch := 0.6, -0.42
 	type pt struct{ x, y, z, w float64 }
 	pts := make([]pt, len(p.Verts))
 	for i, v := range p.Verts {
-		q := Rotate(v, angles)
+		q := geom.Rotate(v, angles)
 		k := 3.2 / (3.2 - q[3])
 		x, y, zz := q[0]*k, q[1]*k, q[2]*k
 		x1 := x*math.Cos(yaw) + zz*math.Sin(yaw)

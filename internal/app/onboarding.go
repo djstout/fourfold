@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"encoding/json"
@@ -9,6 +9,8 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
+
+	"fourfold/internal/geom"
 )
 
 // Prefs are remembered between runs.
@@ -88,7 +90,7 @@ func (g *Game) explainer() (title, body string) {
 		if g.mode == ModeShadow {
 			body = "A wire cube under a lamp casts a flat shadow. Here a 4D shape casts a 3D shadow onto your screen. " +
 				"As it turns through the 4th dimension, parts seem to pass through each other, but the shape never bends: only its shadow changes."
-			if g.shape.Kind == Tesseract {
+			if g.shape.Kind == geom.Tesseract {
 				body += " The inner and outer cubes are 2 of its 8 cubes; the other 6 look squashed because they tilt into the 4th dimension."
 			}
 			return "The shadow of a 4D shape", body

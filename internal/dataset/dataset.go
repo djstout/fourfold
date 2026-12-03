@@ -1,4 +1,4 @@
-package main
+package dataset
 
 import (
 	"bytes"
@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"fourfold/internal/geom"
 )
 
 //go:embed samples/*.csv
@@ -254,8 +256,8 @@ func (d *Dataset) CatIndex(col, row int) int {
 
 // Point places a row in 4D using the chosen columns, each scaled to ±DataExtent.
 // It reports false when a chosen value is missing.
-func (d *Dataset) Point(row int, axes [4]int) (Vec4, bool) {
-	var p Vec4
+func (d *Dataset) Point(row int, axes [4]int) (geom.Vec4, bool) {
+	var p geom.Vec4
 	for k, c := range axes {
 		if c < 0 {
 			continue

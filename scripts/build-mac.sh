@@ -1,17 +1,22 @@
 #!/bin/sh
 # Builds "Fourfold.app", a double-clickable macOS app, in ./build.
-# Requires Go and the Xcode command-line tools (for iconutil).
+# The app is universal: it runs natively on both Apple silicon and Intel Macs.
+# Requires Go and the Xcode command-line tools (for clang, lipo and iconutil).
 set -eu
 
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 APP="build/Fourfold.app"
 VERSION="1.0"
 
 rm -rf "$APP" build/AppIcon.iconset
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-echo "Compiling…"
-go build -trimpath -ldflags "-s -w" -o "$APP/Contents/MacOS/fourfold" .
+echo "Compiling for Apple silicon and Intel…"
+for arch in arm64 amd64; do
+	GOOS=darwin GOARCH=$arch CGO_ENABLED=1 go build -trimpath -ldflags "-s -w" -o "build/fourfold-$arch" ./cmd/fourfold
+done
+lipo -create -output "$APP/Contents/MacOS/fourfold" build/fourfold-arm64 build/fourfold-amd64
+rm build/fourfold-arm64 build/fourfold-amd64
 
 echo "Making the icon…"
 # Absolute path: inside an .app bundle the windowing layer switches the working folder to Resources.
@@ -39,7 +44,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-# Sign locally so macOS will open it on this Mac.
+# Sign ad hoc so macOS will open it. (Sharing it with other Macs needs an Apple Developer ID.)
 codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
 
 echo "Built $APP"

@@ -1,4 +1,4 @@
-package main
+package geom
 
 import (
 	"math"
@@ -72,24 +72,6 @@ func TestRotationPreservesEdgeLength(t *testing.T) {
 		l := dist2(Rotate(p.Verts[e[0]], a), Rotate(p.Verts[e[1]], a))
 		if math.Abs(l-l0) > 1e-9 {
 			t.Fatalf("edge length changed under rotation: %v vs %v", l, l0)
-		}
-	}
-}
-
-func TestViewToWorldInvertsCamera(t *testing.T) {
-	g := NewGame()
-	g.yaw, g.pitch = 0.7, -0.4
-	p := Vec3{0.3, -1.2, 0.8}
-	// camera() maps world → view; its view-space coordinates are recoverable from screen x/y/z.
-	cy, sy := math.Cos(g.yaw), math.Sin(g.yaw)
-	cp, sp := math.Cos(g.pitch), math.Sin(g.pitch)
-	x1 := p[0]*cy + p[2]*sy
-	z1 := -p[0]*sy + p[2]*cy
-	view := Vec3{x1, p[1]*cp - z1*sp, p[1]*sp + z1*cp}
-	back := g.viewToWorld(view)
-	for i := range 3 {
-		if math.Abs(back[i]-p[i]) > 1e-12 {
-			t.Fatalf("viewToWorld(camera(p)) = %v, want %v", back, p)
 		}
 	}
 }

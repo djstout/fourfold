@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"fmt"
@@ -6,6 +6,8 @@ import (
 	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
+
+	"fourfold/internal/geom"
 )
 
 // A quaternion Julia set is the 4D analogue of the familiar 2D Julia set:
@@ -17,17 +19,17 @@ import (
 // JuliaPreset is a named value of the constant c.
 type JuliaPreset struct {
 	Name string
-	C    Vec4
+	C    geom.Vec4
 }
 
 // JuliaPresets are values of c that give well-known connected, detailed shapes.
 var JuliaPresets = []JuliaPreset{
-	{"Coral", Vec4{-0.291, -0.399, 0.339, 0.437}},
-	{"Twin lobes", Vec4{-0.2, 0.8, 0, 0}},
-	{"Seashell", Vec4{-0.445, 0.339, -0.0889, -0.562}},
-	{"Thorns", Vec4{-0.213, -0.041, -0.563, -0.560}},
-	{"Bubbles", Vec4{0.185, 0.478, 0.125, -0.392}},
-	{"Dendrite", Vec4{-0.125, -0.256, 0.847, 0.0895}},
+	{"Coral", geom.Vec4{-0.291, -0.399, 0.339, 0.437}},
+	{"Twin lobes", geom.Vec4{-0.2, 0.8, 0, 0}},
+	{"Seashell", geom.Vec4{-0.445, 0.339, -0.0889, -0.562}},
+	{"Thorns", geom.Vec4{-0.213, -0.041, -0.563, -0.560}},
+	{"Bubbles", geom.Vec4{0.185, 0.478, 0.125, -0.392}},
+	{"Dendrite", geom.Vec4{-0.125, -0.256, 0.847, 0.0895}},
 }
 
 // fracScale maps world units to quaternion units, so the set is about the size of the polytopes.
@@ -160,14 +162,14 @@ func (r *fractalRenderer) ensureShader() {
 }
 
 // viewToWorld undoes the viewpoint rotation (yaw, then pitch) used by camera().
-func (g *Game) viewToWorld(v Vec3) Vec3 {
+func (g *Game) viewToWorld(v geom.Vec3) geom.Vec3 {
 	cy, sy := math.Cos(g.yaw), math.Sin(g.yaw)
 	cp, sp := math.Cos(g.pitch), math.Sin(g.pitch)
 	y := v[1]*cp + v[2]*sp
 	z1 := -v[1]*sp + v[2]*cp
 	x := v[0]*cy - z1*sy
 	z := v[0]*sy + z1*cy
-	return Vec3{x, y, z}
+	return geom.Vec3{x, y, z}
 }
 
 func f32s(v ...float64) []float32 {
@@ -208,15 +210,15 @@ func (g *Game) drawFractal(screen *ebiten.Image, sw, sh float64) {
 	fr.img.Clear()
 
 	const D = 7.0
-	pos := g.viewToWorld(Vec3{0, 0, D})
-	right := g.viewToWorld(Vec3{1, 0, 0})
-	up := g.viewToWorld(Vec3{0, 1, 0})
-	fwd := g.viewToWorld(Vec3{0, 0, -1})
-	var cols [4]Vec4
+	pos := g.viewToWorld(geom.Vec3{0, 0, D})
+	right := g.viewToWorld(geom.Vec3{1, 0, 0})
+	up := g.viewToWorld(geom.Vec3{0, 1, 0})
+	fwd := g.viewToWorld(geom.Vec3{0, 0, -1})
+	var cols [4]geom.Vec4
 	for i := range 4 {
-		var e Vec4
+		var e geom.Vec4
 		e[i] = 1
-		cols[i] = Rotate(e, g.angle)
+		cols[i] = geom.Rotate(e, g.angle)
 	}
 	sc := math.Min(sw, sh) / 6.4 * g.zoom * rf
 

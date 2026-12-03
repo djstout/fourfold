@@ -1,4 +1,4 @@
-package main
+package assets
 
 import (
 	"testing"
@@ -11,7 +11,7 @@ import (
 const specialRunes = "−→·×‹›²±…↑↓≈←"
 
 func TestFontsCoverSymbols(t *testing.T) {
-	for name, data := range map[string][]byte{"sans": fontSans, "sansMedium": fontSansMedium, "sansSemiBold": fontSansSemiBold, "mono": fontMono} {
+	for name, data := range map[string][]byte{"sans": SansRegular, "sansMedium": SansMedium, "sansSemiBold": SansSemiBold, "mono": MonoRegular} {
 		f, err := sfnt.Parse(data)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)

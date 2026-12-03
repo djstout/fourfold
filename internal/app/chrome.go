@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"fmt"
@@ -9,6 +9,8 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
+
+	"fourfold/internal/geom"
 )
 
 // ---------- stage background
@@ -181,7 +183,7 @@ func (g *Game) drawGauge(st *ebiten.Image, sw, sh float64) {
 	}
 
 	x, y0, y1 := g.gaugeGeom(sw, sh)
-	y := func(w float64) float64 { return y1 - (w+Circumradius)/(2*Circumradius)*(y1-y0) }
+	y := func(w float64) float64 { return y1 - (w+geom.Circumradius)/(2*geom.Circumradius)*(y1-y0) }
 	g.text(st, heading, g.fonts.label, x+14*s, y0-40*s, colSubtle, text.AlignEnd)
 	g.text(st, top, g.fonts.small, x+14*s, y0-22*s, colMuted, text.AlignEnd)
 	g.text(st, bot, g.fonts.small, x+14*s, y1+8*s, colMuted, text.AlignEnd)

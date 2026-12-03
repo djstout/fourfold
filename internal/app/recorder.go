@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"fmt"
@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
+
+	"fourfold/internal/geom"
 )
 
 // RecKind is the output format of a recording.
@@ -194,7 +196,7 @@ func gifPalette() color.Palette {
 	pal := color.Palette{color.RGBA{colBG.R, colBG.G, colBG.B, 0xff}, mixc(colPanel, colPanel, 0), mixc(colLine, colLine, 0)}
 	var bases []color.NRGBA
 	for i := range 12 {
-		bases = append(bases, wColor(-Circumradius+2*Circumradius*float64(i)/11, 1))
+		bases = append(bases, wColor(-geom.Circumradius+2*geom.Circumradius*float64(i)/11, 1))
 	}
 	bases = append(bases, catColors[2:]...) // the first two equal the ramp's ends
 	bases = append(bases, colAccent, colInk, colMuted, colRec)
@@ -204,7 +206,7 @@ func gifPalette() color.Palette {
 		}
 	}
 	for i := range 12 {
-		c := wColor(-Circumradius+2*Circumradius*float64(i)/11, 1)
+		c := wColor(-geom.Circumradius+2*geom.Circumradius*float64(i)/11, 1)
 		pal = append(pal, mixc(c, white, 0.35), mixc(c, white, 0.7))
 	}
 	for i := 0; len(pal) < 256; i++ {

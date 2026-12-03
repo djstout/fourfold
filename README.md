@@ -31,21 +31,44 @@ Your choices for the welcome screen and the explanation card are saved in
 ## Run
 
 ```sh
-go run .
+go run ./cmd/fourfold
 # or build a binary
-go build -o fourfold . && ./fourfold
+go build -o fourfold ./cmd/fourfold && ./fourfold
 ```
 
-### macOS app
+## Builds for every platform
 
 ```sh
-./build-mac.sh
-open "build/Fourfold.app"    # or drag it into Applications
+scripts/build-all.sh
 ```
 
-This builds a double-clickable app with its own icon. Run as an app, it saves screenshots,
-recordings and views to `~/Documents/Fourfold/`. Run from a terminal, it saves them
-to the current folder.
+This writes the following to `dist/`:
+
+| File | Platform |
+| --- | --- |
+| `Fourfold-macOS.zip` | macOS app, universal (Apple silicon and Intel in one app) |
+| `fourfold-macos-arm64` | macOS, Apple silicon |
+| `fourfold-macos-amd64` | macOS, Intel |
+| `fourfold-windows-amd64.exe` | Windows, x86-64 |
+| `fourfold-linux-amd64` | Linux, x86-64 |
+
+It runs on a Mac with Go and the Xcode command-line tools. The Linux build also needs Docker,
+because Ebitengine links against the Linux OpenGL and X11 libraries. On Linux the app needs
+an X11 or XWayland desktop with OpenGL (on Debian and Ubuntu: `libgl1` and `libx11-6`).
+
+The macOS app is signed ad hoc, so it opens on the Mac that built it. On another Mac,
+right-click it and choose Open the first time; sharing it without that step needs an Apple
+Developer ID. Windows may also show a SmartScreen warning for an unsigned app.
+
+### macOS app only
+
+```sh
+scripts/build-mac.sh
+open build/Fourfold.app    # or drag it into Applications
+```
+
+Run as an app, it saves screenshots, recordings and views to `~/Documents/Fourfold/`.
+Run from a terminal, it saves them to the current folder.
 
 ## Layout
 
@@ -152,21 +175,32 @@ Press `/` in the app for the full list.
 
 ## Code
 
-- `polytope.go`: builds each shape (vertices → edges → 2D faces), 4D rotation, slicing
-- `fractal.go`: quaternion Julia set, with a Kage ray-marching shader, presets and morphing
-- `dataset.go`: CSV parsing, column typing, scaling, bundled samples (`samples/`)
-- `spacetime.go`: worldline scenarios and light cone
-- `recorder.go`: GIF and PNG-sequence recording on background goroutines
-- `scene.go`: save and load scenes as JSON
-- `render.go`: drawing for every mode, plus overlays
-- `ui.go`: side panel and widgets (buttons, sliders, cards), cached as an image between changes
-- `onboarding.go`: welcome screen, explanation card, tooltips, saved preferences
-- `chrome.go`: toolbar, status bar, stage heading, w gauge, legend, shortcuts dialog, text helpers
-- `theme.go`: colours, rounded shapes, line icons
-- `icon.go`: the app icon (also written as a macOS .iconset by `-write-iconset`)
-- `paths.go`: where exports and saved views go
-- `fonts.go`, `fonts/`: IBM Plex Sans and Mono (SIL Open Font License, see `fonts/LICENSE.txt`)
-- `batch.go`: draws all lines and dots in one anti-aliased GPU call per layer, which keeps every mode at 60 fps
+```
+cmd/fourfold/         entry point: command-line flags
+internal/geom/        4D vectors, rotation, the regular polytopes, slicing
+internal/dataset/     CSV loading and the bundled samples (samples/)
+internal/spacetime/   the worldline examples
+internal/assets/      IBM Plex fonts (SIL Open Font License, fonts/LICENSE.txt)
+internal/app/         the app: state and input, rendering, UI, recording, saved views
+scripts/              build-mac.sh, build-all.sh
+```
+
+Inside `internal/app`:
+
+- `run.go`: start-up options and window setup
 - `game.go`: state and input
-- `main.go`: command-line flags
-- `*_test.go`: geometry, Euler characteristic, slicing, CSV parsing, scene round trips, physics checks, GIF palette
+- `render.go`: drawing the shapes, data and spacetime views
+- `fractal.go`: the quaternion Julia set (a Kage ray-marching shader), presets and morphing
+- `chrome.go`: toolbar, status bar, stage heading, w gauge, legend, shortcuts dialog, text helpers
+- `ui.go`: settings panel and widgets, cached as an image between changes
+- `onboarding.go`: welcome screen, explanation card, tooltips, saved preferences
+- `theme.go`: colours, rounded shapes, line icons
+- `batch.go`: draws all lines and dots in one anti-aliased GPU call per layer, which keeps every mode at 60 fps
+- `recorder.go`: GIF and PNG-sequence recording on background goroutines
+- `scene.go`: saving and opening views as JSON
+- `icon.go`: the app icon (written as a macOS .iconset by `-write-iconset`)
+- `paths.go`: where exports and saved views go
+
+Run the tests with `go test ./...`. They cover the geometry (vertex, edge and face counts,
+the Euler characteristic, slicing, rotation), CSV parsing, saved views, the spacetime physics,
+the GIF palette and the font glyphs.

@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"bytes"
@@ -16,6 +16,10 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
+
+	"fourfold/internal/dataset"
+	"fourfold/internal/geom"
+	"fourfold/internal/spacetime"
 )
 
 // SceneKind is what the app is showing.
@@ -50,7 +54,7 @@ const (
 // Game holds all app state. It implements ebiten.Game.
 type Game struct {
 	scene   SceneKind
-	shape   *Polytope
+	shape   *geom.Polytope
 	mode    Mode
 	drag4D  bool
 	playing bool
@@ -65,13 +69,13 @@ type Game struct {
 
 	// fractal
 	juliaIdx int
-	juliaC   Vec4
+	juliaC   geom.Vec4
 	morph    bool
 	morphT   float64
 	fr       fractalRenderer
 
 	// data explorer
-	data     *Dataset
+	data     *dataset.Dataset
 	dataCols [4]int // column for x, y, z, w (-1 = unused)
 	colorCol int    // column that colours points (-1 = none)
 	slab     float64
@@ -140,7 +144,7 @@ var logFPS = os.Getenv("FOURFOLD_FPS") != ""
 // NewGame returns the app showing a tesseract turning in XW and ZW.
 func NewGame() *Game {
 	g := &Game{
-		shape:     NewPolytope(Tesseract),
+		shape:     geom.NewPolytope(geom.Tesseract),
 		playing:   true,
 		showPanel: true,
 		scale:     1,
@@ -164,7 +168,7 @@ func (g *Game) notify(msg string) {
 	g.toast, g.toastLeft = msg, 60*5
 }
 
-func (g *Game) scenario() *Scenario { return Scenarios[g.scenarioIdx] }
+func (g *Game) scenario() *spacetime.Scenario { return spacetime.Scenarios[g.scenarioIdx] }
 
 // reset restores the starting rotation and camera for the current scene.
 func (g *Game) reset() {
@@ -178,7 +182,7 @@ func (g *Game) reset() {
 	case SceneSpacetime:
 		g.angle, g.speed = g.scenario().Angles, [6]float64{}
 		g.yaw, g.pitch = 0.45, -0.3
-		if g.scenario().Angles == timeRight { // read it like a graph
+		if g.scenario().Angles == spacetime.TimeRight { // read it like a graph
 			g.yaw, g.pitch = 0.15, -0.1
 		}
 	default:
@@ -189,7 +193,7 @@ func (g *Game) reset() {
 // setScene switches what the app shows and sets sensible starting values.
 func (g *Game) setScene(s SceneKind) {
 	if s == SceneData && g.data == nil {
-		d, err := LoadSample(Samples[0].Key)
+		d, err := dataset.LoadSample(dataset.Samples[0].Key)
 		if err != nil {
 			g.notify("Could not load sample data: " + err.Error())
 			return
@@ -201,19 +205,19 @@ func (g *Game) setScene(s SceneKind) {
 	g.hover, g.pinned = -1, -1
 	g.playing = true
 	if s == SceneSpacetime {
-		g.slice, g.sweep = -Circumradius, true // play the scenario from the start
+		g.slice, g.sweep = -geom.Circumradius, true // play the scenario from the start
 	}
 	g.reset()
 }
 
-func (g *Game) setShape(k ShapeKind) {
-	g.shape = NewPolytope(k)
+func (g *Game) setShape(k geom.ShapeKind) {
+	g.shape = geom.NewPolytope(k)
 	if g.scene != ScenePolytope {
 		g.setScene(ScenePolytope)
 	}
 }
 
-func (g *Game) setDataset(d *Dataset) {
+func (g *Game) setDataset(d *dataset.Dataset) {
 	g.data = d
 	g.dataCols = d.DefaultAxes()
 	g.colorCol = d.DefaultColour()
@@ -221,7 +225,7 @@ func (g *Game) setDataset(d *Dataset) {
 }
 
 func (g *Game) loadSampleData(key string) {
-	d, err := LoadSample(key)
+	d, err := dataset.LoadSample(key)
 	if err != nil {
 		g.notify(err.Error())
 		return
@@ -264,7 +268,7 @@ func (g *Game) toggleTour() {
 }
 
 func (g *Game) stepScenario(d int) {
-	n := len(Scenarios)
+	n := len(spacetime.Scenarios)
 	g.scenarioIdx = ((g.scenarioIdx+d)%n + n) % n
 	g.setScene(SceneSpacetime)
 }
@@ -279,12 +283,12 @@ func (g *Game) toggleMode() {
 
 func (g *Game) toggleSweep() {
 	g.sweep = !g.sweep
-	g.sweepT = math.Asin(clamp(g.slice/Circumradius, -1, 1))
+	g.sweepT = math.Asin(clamp(g.slice/geom.Circumradius, -1, 1))
 }
 
 func (g *Game) nudgeSlice(d float64) {
 	g.sweep = false
-	g.slice = clamp(g.slice+d, -Circumradius, Circumradius)
+	g.slice = clamp(g.slice+d, -geom.Circumradius, geom.Circumradius)
 }
 
 func (g *Game) nudgeSpeed(i int, d float64) {
@@ -359,13 +363,13 @@ func (g *Game) Update() error {
 	}
 	if g.sweep {
 		if g.scene == SceneSpacetime { // play time forward and loop
-			g.slice += dt * 2 * Circumradius / 10
-			if g.slice > Circumradius {
-				g.slice = -Circumradius
+			g.slice += dt * 2 * geom.Circumradius / 10
+			if g.slice > geom.Circumradius {
+				g.slice = -geom.Circumradius
 			}
 		} else {
 			g.sweepT += dt * 0.55
-			g.slice = Circumradius * math.Sin(g.sweepT)
+			g.slice = geom.Circumradius * math.Sin(g.sweepT)
 		}
 	}
 	if g.toastLeft > 0 {
@@ -467,7 +471,7 @@ func (g *Game) openFile(name, source string, b []byte) {
 		}
 		g.notify("Opened scene " + filepath.Base(name))
 	case ".csv", ".tsv", ".txt":
-		d, err := ParseCSV(name, b)
+		d, err := dataset.ParseCSV(name, b)
 		if err != nil {
 			g.notify(err.Error())
 			return
@@ -501,7 +505,7 @@ func (g *Game) handleKeys() {
 	}
 	for i, k := range []ebiten.Key{ebiten.Key1, ebiten.Key2, ebiten.Key3, ebiten.Key4} {
 		if inpututil.IsKeyJustPressed(k) {
-			g.setShape(ShapeOrder[i])
+			g.setShape(geom.ShapeOrder[i])
 		}
 	}
 	if inpututil.IsKeyJustPressed(ebiten.Key5) {
@@ -720,7 +724,7 @@ func (g *Game) handleMouse() {
 		} else {
 			_, y0, y1 := g.gaugeGeom(sw, sh)
 			g.sweep = false
-			g.slice = clamp(-Circumradius+(y1-ly)/(y1-y0)*2*Circumradius, -Circumradius, Circumradius)
+			g.slice = clamp(-geom.Circumradius+(y1-ly)/(y1-y0)*2*geom.Circumradius, -geom.Circumradius, geom.Circumradius)
 		}
 	}
 

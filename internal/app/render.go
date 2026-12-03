@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"fmt"
@@ -9,6 +9,10 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
+
+	"fourfold/internal/dataset"
+	"fourfold/internal/geom"
+	"fourfold/internal/spacetime"
 )
 
 // catColors tell categories apart on the dark background.
@@ -46,7 +50,7 @@ func gradient(t, alpha float64) color.NRGBA {
 }
 
 func wColor(w, alpha float64) color.NRGBA {
-	return gradient((w+Circumradius)/(2*Circumradius), alpha)
+	return gradient((w+geom.Circumradius)/(2*geom.Circumradius), alpha)
 }
 
 // Draw renders one frame: the stage (the 4D picture) in its own image so that
@@ -114,12 +118,12 @@ func (g *Game) Draw(screen *ebiten.Image) {
 
 // camera returns a function that turns a 3D point into stage coordinates,
 // using the viewpoint's yaw and pitch and a mild 3D perspective.
-func (g *Game) camera(sw, sh float64) func(Vec3) screenPt {
+func (g *Game) camera(sw, sh float64) func(geom.Vec3) screenPt {
 	cy, sy := math.Cos(g.yaw), math.Sin(g.yaw)
 	cp, sp := math.Cos(g.pitch), math.Sin(g.pitch)
 	sc := math.Min(sw, sh) / 6.4 * g.zoom
 	cx, cyy := sw/2, sh/2
-	return func(p Vec3) screenPt {
+	return func(p geom.Vec3) screenPt {
 		x1 := p[0]*cy + p[2]*sy
 		z1 := -p[0]*sy + p[2]*cy
 		y2 := p[1]*cp - z1*sp
@@ -140,10 +144,10 @@ func (g *Game) dot(dst *ebiten.Image, p screenPt, r float64, c color.Color) {
 
 // ---------- polytopes
 
-func (g *Game) rotatedVerts() []Vec4 {
-	rv := make([]Vec4, len(g.shape.Verts))
+func (g *Game) rotatedVerts() []geom.Vec4 {
+	rv := make([]geom.Vec4, len(g.shape.Verts))
 	for i, v := range g.shape.Verts {
-		rv[i] = Rotate(v, g.angle)
+		rv[i] = geom.Rotate(v, g.angle)
 	}
 	return rv
 }
@@ -155,14 +159,14 @@ func (g *Game) drawPolytope(st *ebiten.Image, sw, sh float64) {
 		pts := make([]screenPt, len(rv))
 		for i, v := range rv {
 			k := g.d4 / (g.d4 - v[3]) // 4D perspective: things further along +w look bigger
-			pts[i] = cam(Vec3{v[0] * k, v[1] * k, v[2] * k})
+			pts[i] = cam(geom.Vec3{v[0] * k, v[1] * k, v[2] * k})
 		}
 		g.drawEdges(st, pts, rv, 1)
 		return
 	}
 	ghost := make([]screenPt, len(rv))
 	for i, v := range rv {
-		ghost[i] = cam(Vec3{v[0], v[1], v[2]})
+		ghost[i] = cam(geom.Vec3{v[0], v[1], v[2]})
 	}
 	g.drawEdges(st, ghost, rv, 0.16)
 	for _, s := range g.shape.SliceSegments(rv, g.slice) {
@@ -174,7 +178,7 @@ func (g *Game) drawPolytope(st *ebiten.Image, sw, sh float64) {
 	}
 }
 
-func (g *Game) drawEdges(dst *ebiten.Image, pts []screenPt, rv []Vec4, alpha float64) {
+func (g *Game) drawEdges(dst *ebiten.Image, pts []screenPt, rv []geom.Vec4, alpha float64) {
 	type edge struct {
 		a, b int
 		z    float64
@@ -221,17 +225,17 @@ func (g *Game) drawData(st *ebiten.Image, sw, sh float64) {
 
 	// Axis lines show where each column points after rotation. An axis that looks
 	// short is mostly turned into the hidden w direction.
-	origin := cam(Vec3{})
+	origin := cam(geom.Vec3{})
 	for k, name := range []string{"x", "y", "z", "w"} {
 		c := g.dataCols[k]
 		if c < 0 {
 			continue
 		}
-		var e Vec4
-		e[k] = DataExtent * 1.15
-		v := Rotate(e, g.angle)
-		tip := cam(Vec3{v[0], v[1], v[2]})
-		hidden := math.Abs(v[3]) / (DataExtent * 1.15)
+		var e geom.Vec4
+		e[k] = dataset.DataExtent * 1.15
+		v := geom.Rotate(e, g.angle)
+		tip := cam(geom.Vec3{v[0], v[1], v[2]})
+		hidden := math.Abs(v[3]) / (dataset.DataExtent * 1.15)
 		g.line(st, origin, tip, 1.2, withAlpha(colMuted, 0.6))
 		if hidden > 0.85 {
 			continue // pointing almost straight into w: the label would sit on the centre
@@ -245,8 +249,8 @@ func (g *Game) drawData(st *ebiten.Image, sw, sh float64) {
 		if !ok {
 			continue
 		}
-		v := Rotate(p, g.angle)
-		q := cam(Vec3{v[0], v[1], v[2]})
+		v := geom.Rotate(p, g.angle)
+		q := cam(geom.Vec3{v[0], v[1], v[2]})
 		in := g.mode != ModeSlice || math.Abs(v[3]-g.slice) <= g.slab
 		pts = append(pts, dataPt{row, q.x, q.y, q.z, v[3], q.f, in})
 	}
@@ -342,14 +346,14 @@ func (g *Game) drawSpacetime(st *ebiten.Image, sw, sh float64) {
 		g.drawSpaceAt(st, sc, now, cam)
 		return
 	}
-	proj := func(v Vec4) screenPt {
-		r := Rotate(v, g.angle)
-		return cam(Vec3{r[0], r[1], r[2]})
+	proj := func(v geom.Vec4) screenPt {
+		r := geom.Rotate(v, g.angle)
+		return cam(geom.Vec3{r[0], r[1], r[2]})
 	}
 	s := g.scale
 
 	// Time axis.
-	a, b := proj(Vec4{0, 0, 0, -Circumradius}), proj(Vec4{0, 0, 0, Circumradius * 1.08})
+	a, b := proj(geom.Vec4{0, 0, 0, -geom.Circumradius}), proj(geom.Vec4{0, 0, 0, geom.Circumradius * 1.08})
 	g.line(st, a, b, 1.2, withAlpha(colMuted, 0.55))
 	g.text(st, "time →", g.fonts.small, b.x+6*s, b.y-8*s, colMuted, text.AlignStart)
 
@@ -357,7 +361,7 @@ func (g *Game) drawSpacetime(st *ebiten.Image, sw, sh float64) {
 	ax := planeAxes(sc)
 	corners := [][2]float64{{-1.6, -1.6}, {1.6, -1.6}, {1.6, 1.6}, {-1.6, 1.6}}
 	for i := range corners {
-		var p, q Vec4
+		var p, q geom.Vec4
 		p[ax[0]], p[ax[1]], p[3] = corners[i][0], corners[i][1], g.slice
 		n := corners[(i+1)%4]
 		q[ax[0]], q[ax[1]], q[3] = n[0], n[1], g.slice
@@ -371,10 +375,10 @@ func (g *Game) drawSpacetime(st *ebiten.Image, sw, sh float64) {
 				return
 			}
 			const n = 72
-			prev := proj(Vec4{c.Origin[0] + r, c.Origin[1], c.Origin[2], sc.W(t)})
+			prev := proj(geom.Vec4{c.Origin[0] + r, c.Origin[1], c.Origin[2], sc.W(t)})
 			for i := 1; i <= n; i++ {
 				a := 2 * math.Pi * float64(i) / n
-				cur := proj(Vec4{c.Origin[0] + r*math.Cos(a), c.Origin[1], c.Origin[2] + r*math.Sin(a), sc.W(t)})
+				cur := proj(geom.Vec4{c.Origin[0] + r*math.Cos(a), c.Origin[1], c.Origin[2] + r*math.Sin(a), sc.W(t)})
 				g.line(st, prev, cur, width, withAlpha(colAccent, alpha))
 				prev = cur
 			}
@@ -382,11 +386,11 @@ func (g *Game) drawSpacetime(st *ebiten.Image, sw, sh float64) {
 		for k := 1; k <= 8; k++ {
 			ring(c.T0+(sc.T1-c.T0)*float64(k)/8, 0.2, 1)
 		}
-		apex := proj(Vec4{c.Origin[0], c.Origin[1], c.Origin[2], sc.W(c.T0)})
+		apex := proj(geom.Vec4{c.Origin[0], c.Origin[1], c.Origin[2], sc.W(c.T0)})
 		rEnd := c.Radius(sc.T1)
 		for k := range 12 {
 			a := 2 * math.Pi * float64(k) / 12
-			end := proj(Vec4{c.Origin[0] + rEnd*math.Cos(a), c.Origin[1], c.Origin[2] + rEnd*math.Sin(a), sc.W(sc.T1)})
+			end := proj(geom.Vec4{c.Origin[0] + rEnd*math.Cos(a), c.Origin[1], c.Origin[2] + rEnd*math.Sin(a), sc.W(sc.T1)})
 			g.line(st, apex, end, 1, withAlpha(colAccent, 0.18))
 		}
 		ring(now, 0.95, 2.2)
@@ -414,11 +418,11 @@ func (g *Game) drawSpacetime(st *ebiten.Image, sw, sh float64) {
 }
 
 // drawSpaceAt shows ordinary 3D space at one moment: the slice of spacetime at time t.
-func (g *Game) drawSpaceAt(st *ebiten.Image, sc *Scenario, now float64, cam func(Vec3) screenPt) {
+func (g *Game) drawSpaceAt(st *ebiten.Image, sc *spacetime.Scenario, now float64, cam func(geom.Vec3) screenPt) {
 	ax := planeAxes(sc)
 	for i := -4; i <= 4; i++ { // floor grid in the plane of motion
 		v := 1.6 * float64(i) / 4
-		var a, b, c, d Vec3
+		var a, b, c, d geom.Vec3
 		a[ax[0]], a[ax[1]] = v, -1.6
 		b[ax[0]], b[ax[1]] = v, 1.6
 		c[ax[0]], c[ax[1]] = -1.6, v
@@ -430,15 +434,15 @@ func (g *Game) drawSpaceAt(st *ebiten.Image, sc *Scenario, now float64, cam func
 		if r := c.Radius(now); r > 0 {
 			for plane := range 3 {
 				const n = 72
-				pt := func(a float64) Vec3 {
+				pt := func(a float64) geom.Vec3 {
 					u, v := r*math.Cos(a), r*math.Sin(a)
 					switch plane {
 					case 0:
-						return Vec3{c.Origin[0] + u, c.Origin[1], c.Origin[2] + v}
+						return geom.Vec3{c.Origin[0] + u, c.Origin[1], c.Origin[2] + v}
 					case 1:
-						return Vec3{c.Origin[0] + u, c.Origin[1] + v, c.Origin[2]}
+						return geom.Vec3{c.Origin[0] + u, c.Origin[1] + v, c.Origin[2]}
 					}
-					return Vec3{c.Origin[0], c.Origin[1] + u, c.Origin[2] + v}
+					return geom.Vec3{c.Origin[0], c.Origin[1] + u, c.Origin[2] + v}
 				}
 				prev := cam(pt(0))
 				for i := 1; i <= n; i++ {
@@ -469,7 +473,7 @@ func (g *Game) drawSpaceAt(st *ebiten.Image, sc *Scenario, now float64, cam func
 
 // objectMarker draws an object's dot and label, moving the label down until it
 // clears labels already placed this frame.
-func (g *Game) objectMarker(st *ebiten.Image, p screenPt, o WorldObject, t float64, placed *[][4]float64) {
+func (g *Game) objectMarker(st *ebiten.Image, p screenPt, o spacetime.WorldObject, t float64, placed *[][4]float64) {
 	s := g.scale
 	g.dot(st, p, 5.5, o.Color)
 	g.vStrokeCircle(st, float32(p.x), float32(p.y), float32(5.5*s), float32(1.2*s), colBG, true)
@@ -499,8 +503,8 @@ func (g *Game) objectMarker(st *ebiten.Image, p screenPt, o WorldObject, t float
 }
 
 // planeAxes is the pair of space axes the scenario's motion happens in.
-func planeAxes(sc *Scenario) [2]int {
-	if sc.Angles == timeRight {
+func planeAxes(sc *spacetime.Scenario) [2]int {
+	if sc.Angles == spacetime.TimeRight {
 		return [2]int{1, 2} // x is turned into time, so show the y–z plane
 	}
 	return [2]int{0, 2}

@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"encoding/json"
@@ -7,6 +7,10 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"fourfold/internal/dataset"
+	"fourfold/internal/geom"
+	"fourfold/internal/spacetime"
 )
 
 // sceneAppID marks a JSON file as a saved Fourfold view. Files saved before the
@@ -50,7 +54,7 @@ type SceneFile struct {
 }
 
 var sceneNames = map[SceneKind]string{ScenePolytope: "shapes", SceneFractal: "fractal", SceneData: "data", SceneSpacetime: "spacetime"}
-var shapeKeys = map[ShapeKind]string{Cell5: "5-cell", Tesseract: "tesseract", Cell16: "16-cell", Cell24: "24-cell"}
+var shapeKeys = map[geom.ShapeKind]string{geom.Cell5: "5-cell", geom.Tesseract: "tesseract", geom.Cell16: "16-cell", geom.Cell24: "24-cell"}
 
 func (g *Game) toSceneFile() SceneFile {
 	sf := SceneFile{
@@ -94,7 +98,7 @@ func (g *Game) toSceneFile() SceneFile {
 	case SceneSpacetime:
 		sf.Spacetime = &struct {
 			Scenario string `json:"scenario"`
-		}{Scenarios[g.scenarioIdx].Name}
+		}{spacetime.Scenarios[g.scenarioIdx].Name}
 	}
 	return sf
 }
@@ -152,13 +156,13 @@ func (g *Game) LoadScene(b []byte) error {
 		if dd == nil {
 			return fmt.Errorf("scene has no data settings")
 		}
-		var d *Dataset
+		var d *dataset.Dataset
 		var err error
 		switch {
 		case strings.HasPrefix(dd.Source, "sample:"):
-			d, err = LoadSample(strings.TrimPrefix(dd.Source, "sample:"))
+			d, err = dataset.LoadSample(strings.TrimPrefix(dd.Source, "sample:"))
 		case dd.CSV != "":
-			d, err = ParseCSV(dd.Name+".csv", []byte(dd.CSV))
+			d, err = dataset.ParseCSV(dd.Name+".csv", []byte(dd.CSV))
 			if d != nil {
 				d.Name, d.Source = dd.Name, dd.Source
 			}
@@ -185,7 +189,7 @@ func (g *Game) LoadScene(b []byte) error {
 		}
 	case SceneSpacetime:
 		if st := sf.Spacetime; st != nil {
-			for i, s := range Scenarios {
+			for i, s := range spacetime.Scenarios {
 				if s.Name == st.Scenario {
 					g.scenarioIdx = i
 				}

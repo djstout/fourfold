@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"bytes"
@@ -11,6 +11,11 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
+
+	"fourfold/internal/assets"
+	"fourfold/internal/dataset"
+	"fourfold/internal/geom"
+	"fourfold/internal/spacetime"
 )
 
 type face struct {
@@ -28,7 +33,7 @@ func newFontSet(scale float64) *fontSet {
 		}
 		return s
 	}
-	reg, med, semi, mono := src(fontSans), src(fontSansMedium), src(fontSansSemiBold), src(fontMono)
+	reg, med, semi, mono := src(assets.SansRegular), src(assets.SansMedium), src(assets.SansSemiBold), src(assets.MonoRegular)
 	mk := func(s *text.GoTextFaceSource, size float64) *face {
 		return &face{&text.GoTextFace{Source: s, Size: size * scale}, size * scale}
 	}
@@ -187,23 +192,23 @@ func (g *Game) buildUI() []widget {
 	}
 	sliceControl := func(name, value, lo, hi string) {
 		label(name, value)
-		slider((g.slice+Circumradius)/(2*Circumradius), lo, hi,
+		slider((g.slice+geom.Circumradius)/(2*geom.Circumradius), lo, hi,
 			"Drag to move the slice. You can also drag the marker on the gauge at the right of the picture.",
-			func(v float64) { g.sweep, g.slice = false, -Circumradius+v*2*Circumradius })
+			func(v float64) { g.sweep, g.slice = false, -geom.Circumradius+v*2*geom.Circumradius })
 	}
 
 	switch g.scene {
 	case ScenePolytope:
 		label("SHAPE", g.shape.Schlafli)
-		tips := map[ShapeKind]string{
-			Cell5:     "The simplest 4D shape: 5 corners, all joined to each other. The 4D version of a tetrahedron.",
-			Tesseract: "The tesseract, or 4D cube: 8 cubes joined face to face.",
-			Cell16:    "The 4D version of an octahedron, made of 16 tetrahedra.",
-			Cell24:    "Made of 24 octahedra. It has no counterpart in 3D.",
+		tips := map[geom.ShapeKind]string{
+			geom.Cell5:     "The simplest 4D shape: 5 corners, all joined to each other. The 4D version of a tetrahedron.",
+			geom.Tesseract: "The tesseract, or 4D cube: 8 cubes joined face to face.",
+			geom.Cell16:    "The 4D version of an octahedron, made of 16 tetrahedra.",
+			geom.Cell24:    "Made of 24 octahedra. It has no counterpart in 3D.",
 		}
 		var opts []widget
-		for _, k := range ShapeOrder {
-			name := map[ShapeKind]string{Cell5: "5-cell", Tesseract: "Tesseract", Cell16: "16-cell", Cell24: "24-cell"}[k]
+		for _, k := range geom.ShapeOrder {
+			name := map[geom.ShapeKind]string{geom.Cell5: "5-cell", geom.Tesseract: "Tesseract", geom.Cell16: "16-cell", geom.Cell24: "24-cell"}[k]
 			opts = append(opts, opt(name, g.shape.Kind == k, tips[k], func() { g.setShape(k) }))
 		}
 		segmented(opts...)
@@ -292,7 +297,7 @@ func (g *Game) buildUI() []widget {
 
 	case SceneSpacetime:
 		sc := g.scenario()
-		label("EXAMPLE", fmt.Sprintf("%d of %d", g.scenarioIdx+1, len(Scenarios)))
+		label("EXAMPLE", fmt.Sprintf("%d of %d", g.scenarioIdx+1, len(spacetime.Scenarios)))
 		ws = append(ws, widget{kind: wHeading, x: x0, y: y, w: iw, text: sc.Name})
 		y += g.fonts.heading.size*1.5 + 6*s
 		para(sc.Blurb)
@@ -304,8 +309,8 @@ func (g *Game) buildUI() []widget {
 			"Ordinary 3D space at one moment, like a normal animation")
 		y += 4 * s
 		label("TIME", fmt.Sprintf("t = %s %s", fmtNum(sc.TimeAt(g.slice)), sc.Unit))
-		slider((g.slice+Circumradius)/(2*Circumradius), fmtNum(sc.T0), fmtNum(sc.T1)+" "+sc.Unit,
-			"Drag to move through time", func(v float64) { g.sweep, g.slice = false, -Circumradius+v*2*Circumradius })
+		slider((g.slice+geom.Circumradius)/(2*geom.Circumradius), fmtNum(sc.T0), fmtNum(sc.T1)+" "+sc.Unit,
+			"Drag to move through time", func(v float64) { g.sweep, g.slice = false, -geom.Circumradius+v*2*geom.Circumradius })
 		play, picon := "Play", "play"
 		if g.sweep {
 			play, picon = "Pause", "pause"
@@ -334,7 +339,7 @@ func (g *Game) buildUI() []widget {
 	if g.showAdvanced {
 		mono("In 4D an object turns in a plane, not around an axis. XY, XZ and YZ turn it like a 3D object. XW, YW and ZW turn it through the 4th dimension.")
 		sb := 26 * s
-		for i, pl := range Planes {
+		for i, pl := range geom.Planes {
 			ws = append(ws, widget{kind: wText, x: x0, y: y + 5*s, w: 30 * s, text: pl.Name, tint: i >= 3, mono: true})
 			ws = append(ws, widget{kind: wButton, x: x0 + 34*s, y: y, w: sb, h: sb, text: "−", tip: "Turn slower or backwards in the " + pl.Name + " plane", onClick: func() { g.nudgeSpeed(i, -0.05) }})
 			ws = append(ws, widget{kind: wBar, x: x0 + 34*s + sb + gap, y: y + 10*s, w: iw - 34*s - 2*(sb+gap) - 46*s, h: 6 * s, value: g.speed[i]})
@@ -350,7 +355,7 @@ func (g *Game) buildUI() []widget {
 	return ws
 }
 
-func columnName(d *Dataset, c int) string {
+func columnName(d *dataset.Dataset, c int) string {
 	if c < 0 {
 		return ""
 	}
