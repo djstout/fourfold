@@ -1,0 +1,13 @@
+# Build output
+/build/
+/fourfold
+
+# Created by the app when you save screenshots, recordings and views
+/exports/
+/scenes/
+
+# Profiling
+*.prof
+
+# macOS
+.DS_Store
